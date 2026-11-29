@@ -22,17 +22,64 @@ andere Namen mit --pose px,py,kurs. --pose, --plot, --video und --bild schalten 
 ein. Im Fenster schiebt Ziehen mit der Maus den mBot2 von Hand (mit Umschalt: drehen), ein Klick
 neben den mBot2 stößt ihn um 10° an. Das Fenster ist dunkel; --hell oder
 Taste d im Fenster schaltet auf hell. Szenen: szenen.py.
+
+Vor dem Start prüft micropython_hinweise() das Programm auf Dinge, die am PC laufen, am CyberPi
+aber nicht: Zeichen außerhalb von ASCII, f-Strings, math.hypot, time.time().
 """
 import argparse
+import io
 import math
 import os
+import re
 import runpy
 import sys
 import time
+import tokenize
 
 from . import installieren
 
 US_VORN = 0.105                                   # m, Ultraschallsensor vor der Radachse (wie in _mbot_welt.py)
+
+
+def _zeilen(nummern):
+    nummern = sorted(set(nummern))
+    text = ", ".join(str(n) for n in nummern[:5])
+    return ("Zeile " if len(nummern) == 1 else "Zeilen ") + text + (" …" if len(nummern) > 5 else "")
+
+
+def micropython_hinweise(quelle):
+    """Stellen, die am PC laufen, am CyberPi (MicroPython 1.12) aber nicht oder anders."""
+    hinweise = []
+    quelle = quelle.lstrip("﻿")              # BOM mancher Editoren zählt nicht
+    sonderzeichen = [n for n, z in enumerate(quelle.splitlines(), 1) if not z.isascii()]
+    if sonderzeichen:
+        hinweise.append(f"{_zeilen(sonderzeichen)}: Umlaute oder andere Zeichen außerhalb von ASCII, "
+                        "auch in Kommentaren. Am CyberPi nur ASCII verwenden (ae, oe, ue, ss, Grad).")
+    fstring, hypot, uhr = [], [], []
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(quelle).readline))
+    except (tokenize.TokenError, SyntaxError, IndentationError):
+        return hinweise                           # Syntaxfehler meldet Python gleich selbst
+    for i, t in enumerate(tokens):
+        if t.type == getattr(tokenize, "FSTRING_START", -1) or (
+                t.type == tokenize.STRING and re.match(r"(?i)[rb]?f[rb]?['\"]", t.string)):
+            fstring.append(t.start[0])
+        if t.type == tokenize.NAME and i >= 2 and tokens[i - 1].string == ".":
+            vorn = tokens[i - 2].string
+            if vorn == "math" and t.string == "hypot":
+                hypot.append(t.start[0])
+            if vorn == "time" and t.string == "time":
+                uhr.append(t.start[0])
+    if fstring:
+        hinweise.append(f"{_zeilen(fstring)}: f-String. Am CyberPi ein SyntaxError, "
+                        "stattdessen \"x={:.2f}\".format(x).")
+    if hypot:
+        hinweise.append(f"{_zeilen(hypot)}: math.hypot gibt es am CyberPi nicht, "
+                        "stattdessen math.sqrt(dx * dx + dy * dy).")
+    if uhr:
+        hinweise.append(f"{_zeilen(uhr)}: time.time() liefert am CyberPi nur ganze Sekunden, "
+                        "für Zeiten time.ticks_ms() (Millisekunden).")
+    return hinweise
 
 
 def main(argv=None):
@@ -56,6 +103,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not os.path.exists(a.datei):
         raise SystemExit(f"{a.datei} gibt es nicht")
+    with open(a.datei, encoding="utf-8") as f:
+        hinweise = micropython_hinweise(f.read())
+    if hinweise:
+        print("ACHTUNG: Läuft hier im Simulator, am CyberPi (MicroPython 1.12) aber nicht oder anders:")
+        for h in hinweise:
+            print("  - " + h)
+        print()
     cyberpi, mbot2, welt = installieren()
     import event
 
