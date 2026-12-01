@@ -133,15 +133,15 @@ def anhalten():
 # Jede Fahrfunktion hat eine Schleife; darin in jedem Durchlauf schritt(), setze_raeder(...)
 # und time.sleep(DT). Nach der Schleife (nicht eingerueckt in ihr) anhalten().
 def drehe_auf(theta_soll):
-    # Termin 5: auf der Stelle drehen, bis |normiere(theta_soll - theta)| < Toleranz
+    # Teil 5: auf der Stelle drehen, bis |normiere(theta_soll - theta)| < Toleranz
     pass
 
 def fahre_gerade(strecke, theta_soll):
-    # Termin 6: Strecke fahren und den Kurswinkel mit einem P-Regler halten
+    # Teil 6: Strecke fahren und den Kurswinkel mit einem P-Regler halten
     pass
 
 def fahre_zu(x_ziel, y_ziel):
-    # Termin 7: Zielpunkt mit Zieltoleranz anfahren
+    # Teil 7: Zielpunkt mit Zieltoleranz anfahren
     pass
 
 # ---- Testbetrieb: Roboter von Hand bewegen und Pose beobachten ----
