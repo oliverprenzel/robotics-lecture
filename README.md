@@ -52,7 +52,7 @@ Ein Programm für den mBot2 läuft unverändert am PC, so wie es in mBlock hochg
 ```powershell
 python mbot_sim_start.py 04_mbot_strecke_fahren.py     # leerer Raum
 python mbot_sim_start.py mein_programm.py --wand 80    # Wand 80 cm vor dem Ultraschallsensor
-python mbot_sim_start.py mein_programm.py --realistisch   # ungleiche Räder, Schlupf, Gyro-Drift wie am echten mBot2
+python mbot_sim_start.py mein_programm.py --realistisch   # ungleiche Räder, Schlupf, Streuung, Gyro-Maßstabsfehler wie am echten mBot2
 python mbot_sim_start.py mein_programm.py --aufgebockt    # Räder drehen frei, der mBot2 bleibt stehen
 python mbot_sim_start.py mein_programm.py --gui           # Fenster: Welt von oben, Hindernisse, mBot2, Fahrweg
 python mbot_sim_start.py mein_programm.py --pose          # dazu gestrichelt die Pose, die das Programm berechnet
@@ -69,8 +69,12 @@ siehe unten) gelten die Tasten im Fenster, auf jedem System. Am Ende, oder nach 
 Starter die wahre Position des simulierten mBot2.
 
 Der simulierte mBot2 hat einen Radradius von 3,25 cm und eine Spurweite von 11,5 cm. Mit
-`--realistisch` weicht er davon ab wie ein echter mBot2; die eigenen Werte für den echten mBot2
-kommen aus der Kalibrierung in Labor 1.
+`--realistisch` weicht er davon ab wie ein echter mBot2, und wiederholte Fahrten streuen um einige
+Millimeter; die eigenen Werte für den echten mBot2 kommen aus der Kalibrierung in Labor 1. Die
+Motoren reagieren erst nach etwa 0,06 s und bremsen mit höchstens 2,8 m/s², bei 150 U/min hält der
+mBot2 also erst rund 8 cm nach dem Stoppbefehl. Der Ultraschallsensor rauscht kaum, meldet unter 5 cm etwa 4,6 cm, misst eine schräge Fläche ab etwa 20°
+zu lang und ab 45° gar nicht mehr (300 cm), und meldet ab etwa 1,2 m gelegentlich falsche Werte.
+Die Werte sind Annahmen, die echten misst man selbst.
 
 Mit `--gui` öffnet sich ein Fenster mit der Welt von oben: Hindernisse, mBot2 mit Ultraschall-Kegel,
 der wahre Fahrweg, daneben Pose, Gyro, Raddrehzahlen, LED und Anzeige des CyberPi. Die Tasten des

@@ -2,7 +2,7 @@
 
     python mbot_sim_start.py PROGRAMM.py              # leerer Raum
     python mbot_sim_start.py PROGRAMM.py --wand 80    # Wand 80 cm vor dem Ultraschallsensor
-    python mbot_sim_start.py PROGRAMM.py --realistisch   # ungleiche Räder, Schlupf, Gyro-Drift
+    python mbot_sim_start.py PROGRAMM.py --realistisch   # ungleiche Räder, Schlupf, Streuung, Gyro-Maßstabsfehler
     python mbot_sim_start.py PROGRAMM.py --gui        # Fenster: Welt, Hindernisse, mBot2, Fahrweg
     python mbot_sim_start.py PROGRAMM.py --pose       # dazu die Pose, die das Programm berechnet (x, y, theta)
     python mbot_sim_start.py PROGRAMM.py --welt zielpunkte --gui   # Szene: zielpunkte, hindernis, raum oder .toml-Datei
@@ -24,7 +24,8 @@ neben den mBot2 stößt ihn um 10° an. Das Fenster ist dunkel; --hell oder
 Taste d im Fenster schaltet auf hell. Szenen: szenen.py.
 
 Vor dem Start prüft micropython_hinweise() das Programm auf Dinge, die am PC laufen, am CyberPi
-aber nicht: Zeichen außerhalb von ASCII, f-Strings, math.hypot, time.time().
+aber nicht: Zeichen außerhalb von ASCII, f-Strings, math.hypot, time.time(), und ob das Programm
+nur mit print ausgibt (im Hochlade-Modus unsichtbar).
 """
 import argparse
 import io
@@ -55,7 +56,8 @@ def micropython_hinweise(quelle):
     if sonderzeichen:
         hinweise.append(f"{_zeilen(sonderzeichen)}: Umlaute oder andere Zeichen außerhalb von ASCII, "
                         "auch in Kommentaren. Am CyberPi nur ASCII verwenden (ae, oe, ue, ss, Grad).")
-    fstring, hypot, uhr = [], [], []
+    fstring, hypot, uhr, ausgabe = [], [], [], []
+    anzeige = False                               # display. oder console. kommt vor
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(quelle).readline))
     except (tokenize.TokenError, SyntaxError, IndentationError):
@@ -64,6 +66,11 @@ def micropython_hinweise(quelle):
         if t.type == getattr(tokenize, "FSTRING_START", -1) or (
                 t.type == tokenize.STRING and re.match(r"(?i)[rb]?f[rb]?['\"]", t.string)):
             fstring.append(t.start[0])
+        if t.type == tokenize.NAME and t.string == "print" and i + 1 < len(tokens) and tokens[i + 1].string == "(" \
+                and (i == 0 or tokens[i - 1].string != "."):
+            ausgabe.append(t.start[0])
+        if t.type == tokenize.NAME and t.string in ("display", "console") and i >= 1 and tokens[i - 1].string == ".":
+            anzeige = True
         if t.type == tokenize.NAME and i >= 2 and tokens[i - 1].string == ".":
             vorn = tokens[i - 2].string
             if vorn == "math" and t.string == "hypot":
@@ -79,6 +86,10 @@ def micropython_hinweise(quelle):
     if uhr:
         hinweise.append(f"{_zeilen(uhr)}: time.time() liefert am CyberPi nur ganze Sekunden, "
                         "für Zeiten time.ticks_ms() (Millisekunden).")
+    if ausgabe and not anzeige:
+        hinweise.append(f"{_zeilen(ausgabe)}: Ausgabe nur mit print. Die erscheint im Live-Modus in mBlock, "
+                        "im Hochlade-Modus nirgends: Werte mit cyberpi.console.println oder "
+                        "cyberpi.display.show_label auf dem Display zeigen.")
     return hinweise
 
 
@@ -88,7 +99,7 @@ def main(argv=None):
     ap.add_argument("--wand", type=float, metavar="CM", help="Wand in diesem Abstand vor dem Ultraschallsensor")
     ap.add_argument("--realistisch", action="store_true",
                     help="typische Fehler eines echten mBot2: rechtes Rad 1 %% größer, Schlupf beim Drehen, "
-                         "Gyro mit Maßstabsfehler und Drift 0,1 °/min")
+                         "Streuung von Fahrt zu Fahrt, Gyro mit 0,5 %% Maßstabsfehler")
     ap.add_argument("--aufgebockt", action="store_true", help="Räder drehen frei, der mBot2 bleibt stehen")
     ap.add_argument("--welt", metavar="SZENE", help="Szene: zielpunkte, hindernis, raum oder eine .toml-Datei (szenen.py)")
     ap.add_argument("--gui", action="store_true", help="Fenster mit Welt, Hindernissen, mBot2 und Fahrweg")

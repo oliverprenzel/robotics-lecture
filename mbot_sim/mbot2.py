@@ -4,8 +4,19 @@ Encodermotoren an EM1 (linkes Rad) und EM2 (rechtes Rad, spiegelbildlich: mbot2.
 entspricht drive_speed(+v, -v)). Drehzahlen in U/min, Winkel in Grad. Werte kommen aus dem
 simulierten mBot2 in _mbot_welt.py. Nicht nachgebaut: Servos, Gleichstrommotoren an DC1-4,
 Sensoren am mBuild-Bus.
+
+EM_turn, straight und turn warten, bis die Bewegung fertig ist, wie am mBot2. straight und turn
+rechnen wie die Firmware mit festen Nennmaßen (Rad 6,5 cm, Spurweite 11,5 cm, ANGENOMMEN), nicht mit
+der Kalibrierung: Am echten mBot2 weichen Strecke und Winkel deshalb ab, im Simulator mit
+--realistisch auch.
 """
+import math
+import time
+
 from _mbot_welt import RPM_MAX, WELT
+
+NENN_RADIUS = 0.0325        # m, womit straight/turn rechnen (Annahme)
+NENN_SPUR = 0.115           # m
 
 _PORTS = ("EM1", "EM2")
 
@@ -134,3 +145,51 @@ def turn_left(speed=50):
 def turn_right(speed=50):
     WELT.ruf("turn_right", speed)
     drive_speed(speed, speed)
+
+
+# ---------------------------------------------------------------- Bewegungen, die warten
+def _winkel(p):
+    WELT.weiter()
+    with WELT.lock:
+        return WELT.winkel[p]
+
+
+def _drehen_um(ziele, speed):
+    """Jeden Motor um seinen Winkel [Grad, eigener Drehsinn] drehen, mit |speed| U/min; warten,
+    bis alle ihr Ziel erreicht haben. Kurz vor dem Ziel bremst der Motor (Drehzahl proportional zum
+    Restwinkel, ANGENOMMEN wie eine Positionsregelung der Firmware), er trifft auf etwa 1 Grad."""
+    v = abs(float(speed))
+    start = {p: _winkel(p) for p in ziele}
+    offen = {p for p, w in ziele.items() if w}
+    while offen:
+        WELT.ruf("warten")                         # endet nach cyberpi.stop_all()
+        for p in list(offen):
+            rest = abs(ziele[p]) - abs(_winkel(p) - start[p])
+            if rest <= 0.5:
+                _setzen(p, 0.0)
+                offen.discard(p)
+            else:
+                _setzen(p, math.copysign(min(v, max(2.0, 0.4 * rest)), ziele[p]))
+        time.sleep(0.005)
+
+
+def EM_turn(angle, speed, port="ALL"):
+    """Motor(en) um angle [Grad] drehen, mit speed [U/min], im Drehsinn des Motors; wartet."""
+    WELT.ruf("EM_turn", angle, speed, port)
+    w = float(angle) * (1 if float(speed) >= 0 else -1)
+    _drehen_um({p: w for p in _ports(port)}, speed)
+
+
+def straight(distance, speed=50):
+    """distance [cm] geradeaus fahren, negativ rückwärts, mit speed [U/min]; wartet."""
+    WELT.ruf("straight", distance, speed)
+    w = math.degrees(float(distance) / 100.0 / NENN_RADIUS)
+    _drehen_um({"EM1": w, "EM2": -w}, speed)
+
+
+def turn(angle, speed=50):
+    """Auf der Stelle um angle [Grad] drehen, positiv nach rechts (im Uhrzeigersinn, ANGENOMMEN),
+    mit speed [U/min]; wartet."""
+    WELT.ruf("turn", angle, speed)
+    w = math.degrees(NENN_SPUR / 2 * math.radians(float(angle)) / NENN_RADIUS)
+    _drehen_um({"EM1": w, "EM2": w}, speed)      # beide Motoren gleich: EM2 spiegelbildlich, also Drehung

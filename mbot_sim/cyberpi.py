@@ -5,6 +5,7 @@ Einheiten nach der Makeblock-Python-Dokumentation. Werte kommen aus dem simulier
 in _mbot_welt.py (gemeinsam mit mbot2.py). Nicht nachgebaut: Ton, Kamera, Cloud, Sprache.
 """
 import threading
+import time
 
 from _mbot_welt import WELT
 
@@ -159,6 +160,31 @@ class _Led:
 
 
 led = _Led()
+
+
+# ---------------------------------------------------------------- Lautsprecher (stumm)
+class _Audio:
+    """Lautsprecher: am PC stumm. Was am CyberPi Zeit braucht (play_tone, play_until), wartet auch hier."""
+
+    def play_tone(self, frequency, t):
+        WELT.ruf("audio.play_tone", frequency, t)
+        time.sleep(max(0.0, float(t)))
+
+    def play(self, name):
+        WELT.ruf("audio.play", name)
+
+    def play_until(self, name):
+        WELT.ruf("audio.play_until", name)
+        time.sleep(0.5)                            # Länge des Klangs unbekannt: angenommen
+
+    def stop(self):
+        WELT.ruf("audio.stop")
+
+    def set_vol(self, vol):
+        WELT.ruf("audio.set_vol", vol)
+
+
+audio = _Audio()
 
 
 # ---------------------------------------------------------------- WLAN
