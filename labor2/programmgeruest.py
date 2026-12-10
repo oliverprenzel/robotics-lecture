@@ -46,7 +46,9 @@ def pruefe_stopp():
     if cyberpi.controller.is_press("a"):
         mbot2.EM_set_speed(0, 1)
         mbot2.EM_set_speed(0, 2)
-        cyberpi.display.show_label("Stopp (Taste A)", 16, 0, 0)
+        cyberpi.display.clear()          # sonst liegt der Text ueber der letzten Anzeige
+        cyberpi.console.clear()
+        zeige_pose("Stopp (Taste A)")
         while True:
             time.sleep(0.1)
 
